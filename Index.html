@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plataforma de Esportes • Campeonatos e Desafios Gratuitos</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Remix Icon v4.5.0 -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css"
+    rel="stylesheet"
+  />
+
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg-outer-frame: #B4B9C2;
+      --bg-app-shell: #F5F6F8;
+      --surface-card: #FFFFFF;
+      --surface-subtle: #F3F4F6;
+      --text-primary: #111827;
+      --text-secondary: #6B7280;
+      --text-muted: #9CA3AF;
+      --border-hairline: #E5E7EB;
+      --shadow-soft: 0 2px 12px rgba(17, 24, 39, 0.04);
+      --shadow-card: 0 4px 20px rgba(17, 24, 39, 0.035);
+      --radius-shell: 38px;
+      --radius-card: 24px;
+      --radius-item: 20px;
+      --radius-pill: 999px;
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-outer-frame);
+      color: var(--text-primary);
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px 12px;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 412px;
+      min-height: calc(100vh - 40px);
+      background-color: var(--bg-app-shell);
+      border-radius: var(--radius-shell);
+      padding: 18px 18px 104px;
+      box-shadow: 0 24px 60px rgba(17, 24, 39, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    @media (max-width: 440px) {
+      body { padding: 0; background-color: var(--bg-app-shell); }
+      .app-shell { max-width: 100%; min-height: 100vh; border-radius: 0; box-shadow: none; padding: 16px 16px 104px; }
+    }
+
+    /* ==========================================================================
+       ANIMAÇÕES GLOBAIS & MICRO-INTERAÇÕES
+       ========================================================================== */
+    @keyframes cleanFadeUp {
+      0% { opacity: 0; transform: translateY(16px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes slideUpSheet {
+      0% { opacity: 0; transform: translateY(100%); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeInBackdrop {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(17, 24, 39, 0.45); }
+      50% { transform: scale(1.15); box-shadow: 0 0 0 5px rgba(17, 24, 39, 0); }
+    }
+    @keyframes spinOnce {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes iconPop {
+      0% { transform: scale(0.8); }
+      55% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    @keyframes rippleAnim {
+      to { transform: scale(3.5); opacity: 0; }
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+      100% { transform: translateY(180px) rotate(540deg) scale(0.4); opacity: 0; }
+    }
+
+    .clean-enter { opacity: 0; animation: cleanFadeUp 0.42s var(--ease-out) forwards; }
+    .stagger-item {
+      opacity: 0;
+      animation: cleanFadeUp 0.44s var(--ease-out) forwards;
+      animation-delay: calc(var(--i, 0) * 65ms);
+    }
+    .shake { animation: shakeError 0.36s ease; }
+    .spinning { animation: spinOnce 0.55s var(--ease-out); }
+
+    .skeleton {
+      background: linear-gradient(90deg, #E5E7EB 25%, #F3F4F6 50%, #E5E7EB 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s infinite linear;
+      border-radius: 10px;
+    }
+
+    /* Ripple */
+    .has-ripple { position: relative; overflow: hidden; }
+    .ripple-circle {
+      position: absolute; border-radius: 50%; transform: scale(0);
+      animation: rippleAnim 0.55s linear; background-color: rgba(255, 255, 255, 0.28);
+      pointer-events: none;
+    }
+    .ripple-dark { background-color: rgba(17, 24, 39, 0.1); }
+
+    /* Confetti */
+    .confetti-piece {
+      position: fixed; width: 8px; height: 8px; border-radius: 2px;
+      z-index: 1200; pointer-events: none; animation: confettiFall 0.95s var(--ease-out) forwards;
+    }
+
+    /* Auth Gate */
+    .auth-gate { display: flex; flex-direction: column; gap: 16px; padding: 12px 2px; }
+    .auth-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: var(--surface-subtle); padding: 4px; border-radius: var(--radius-pill);
+    }
+    .auth-tab-btn {
+      border: none; background: transparent; padding: 9px 12px; border-radius: var(--radius-pill);
+      font-family: inherit; font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer;
+      transition: background 0.25s var(--ease-out), color 0.25s ease, transform 0.15s var(--spring), box-shadow 0.25s ease;
+    }
+    .auth-tab-btn:active { transform: scale(0.95); }
+    .auth-tab-btn.active { background: var(--surface-card); color: var(--text-primary); box-shadow: var(--shadow-soft); }
+
+    /* Header */
+    .minimal-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 2px 2px; }
+    .header-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .circle-icon-btn {
+      width: 40px; height: 40px; min-width: 40px; border-radius: var(--radius-pill);
+      background-color: var(--surface-card); border: 1px solid var(--border-hairline);
+      color: var(--text-primary); display: inline-flex; align-items: center; justify-content: center;
+      font-size: 18px; cursor: pointer; box-shadow: var(--shadow-soft);
+      transition: transform 0.18s var(--spring), background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .circle-icon-btn:hover { background-color: #FAFAFB; box-shadow: 0 4px 14px rgba(17, 24, 39, 0.08); }
+    .circle-icon-btn:active { transform: scale(0.88); }
+
+    .avatar-btn {
+      width: 40px; height: 40px; min-width: 40px; border-radius: var(--radius-pill);
+      background: var(--text-primary); color: #fff; border: none; font-family: inherit;
+      font-weight: 700; font-size: 13px; cursor: pointer; display: inline-flex;
+      align-items: center; justify-content: center; overflow: hidden;
+      transition: transform 0.2s var(--spring), box-shadow 0.2s ease;
+    }
+    .avatar-btn:hover { transform: scale(1.05); box-shadow: 0 6px 14px rgba(17, 24, 39, 0.2); }
+    .avatar-btn:active { transform: scale(0.9); }
+    .avatar-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .header-welcome-text {
+      font-size: 14.5px; font-weight: 700; color: var(--text-primary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .header-right-actions { display: flex; align-items: center; gap: 7px; }
+    .notif-dot-wrap { position: relative; }
+    .notif-dot {
+      position: absolute; top: 9px; right: 10px; width: 6px; height: 6px;
+      border-radius: var(--radius-pill); background-color: var(--text-primary);
+      animation: pulseDot 1.8s infinite ease-in-out;
+    }
+
+    /* Banner Carousel */
+    .banner-carousel {
+      position: relative; border-radius: var(--radius-card); overflow: hidden;
+      background: #111827; height: 186px; box-shadow: var(--shadow-card);
+    }
+    .banner-track { display: flex; height: 100%; transition: transform 0.48s var(--ease-out); }
+    .banner-slide { position: relative; min-width: 100%; height: 100%; flex-shrink: 0; }
+    .banner-slide video, .banner-slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .banner-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(17,24,39,0.08) 0%, rgba(17,24,39,0.78) 100%);
+      display: flex; flex-direction: column; justify-content: flex-end;
+      padding: 14px 16px; gap: 6px; color: #fff;
+    }
+    .banner-title { font-size: 15px; font-weight: 800; line-height: 1.2; }
+    .banner-sub { font-size: 11.5px; color: rgba(255,255,255,0.85); }
+    .banner-cta {
+      align-self: flex-start; margin-top: 2px; background: #fff; color: #111827;
+      border: none; border-radius: var(--radius-pill); padding: 6px 12px;
+      font-family: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .banner-dots {
+      position: absolute; bottom: 12px; right: 14px; display: flex; gap: 5px; z-index: 3;
+    }
+    .banner-dot {
+      width: 6px; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.45);
+      border: none; cursor: pointer; transition: width 0.25s ease, background 0.25s ease;
+    }
+    .banner-dot.active { width: 16px; background: #fff; }
+    .banner-mute-btn {
+      position: absolute; top: 10px; right: 10px; z-index: 3; width: 30px; height: 30px;
+      border-radius: 999px; border: none; background: rgba(17,24,39,0.55); color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+
+    /* Profile Avatar Uploader */
+    .profile-avatar-uploader { display: flex; align-items: center; gap: 14px; }
+    .profile-avatar-preview {
+      width: 68px; height: 68px; min-width: 68px; border-radius: var(--radius-pill);
+      background: var(--text-primary); color: #fff; display: flex; align-items: center;
+      justify-content: center; font-weight: 800; font-size: 20px; overflow: hidden;
+      border: 2px solid var(--border-hairline);
+    }
+    .profile-avatar-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .profile-avatar-actions { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+
+    /* Cards */
+    .hero-balance-card, .clean-card {
+      background-color: var(--surface-card); border-radius: var(--radius-card);
+      padding: 20px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 12px;
+      transition: transform 0.25s var(--ease-out), box-shadow 0.25s ease;
+    }
+    .hero-balance-card { align-items: center; text-align: center; }
+    .hero-top-row { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+    .minimal-tag {
+      background-color: var(--surface-subtle); color: var(--text-secondary);
+      font-size: 11px; font-weight: 600; padding: 5px 11px; border-radius: var(--radius-pill);
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .hero-headline { font-size: 23px; font-weight: 800; line-height: 1.2; letter-spacing: -0.025em; }
+    .hero-headline .muted-accent { color: var(--text-muted); font-weight: 700; }
+    .hero-subtitle { font-size: 13px; color: var(--text-secondary); max-width: 320px; }
+
+    .btn-solid-black {
+      width: 100%; background-color: var(--text-primary); color: #FFFFFF; border: none;
+      border-radius: var(--radius-pill); padding: 13px 20px; font-family: inherit;
+      font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center;
+      justify-content: center; gap: 8px; cursor: pointer;
+      transition: transform 0.18s var(--spring), background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-solid-black:hover { background-color: #1F2937; box-shadow: 0 8px 18px rgba(17, 24, 39, 0.18); }
+    .btn-solid-black:active { transform: scale(0.96); }
+    .btn-solid-black:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-outline-pill {
+      width: 100%; background: var(--surface-subtle); color: var(--text-primary);
+      border: 1px solid var(--border-hairline); border-radius: var(--radius-pill);
+      padding: 11px 18px; font-family: inherit; font-size: 13px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer;
+      transition: transform 0.18s var(--spring), background-color 0.2s ease;
+    }
+    .btn-outline-pill:hover { background-color: #E5E7EB; }
+    .btn-outline-pill:active { transform: scale(0.96); }
+
+    /* Quick Actions */
+    .quick-actions-card {
+      background-color: var(--surface-card); border-radius: var(--radius-card);
+      padding: 16px 14px; box-shadow: var(--shadow-card);
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    }
+    .quick-action-item {
+      background: transparent; border: none; font-family: inherit;
+      display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer;
+      transition: transform 0.18s var(--spring);
+    }
+    .quick-action-item:active { transform: scale(0.92); }
+    .quick-action-circle {
+      width: 48px; height: 48px; border-radius: var(--radius-pill);
+      background-color: var(--surface-subtle); color: var(--text-primary);
+      display: flex; align-items: center; justify-content: center; font-size: 19px;
+      transition: background-color 0.22s ease, color 0.22s ease, transform 0.22s var(--spring);
+    }
+    .quick-action-item:hover .quick-action-circle { background-color: var(--text-primary); color: #FFFFFF; transform: translateY(-3px); }
+    .quick-action-label { font-size: 11.5px; font-weight: 500; color: var(--text-primary); }
+
+    /* Lists & Events */
+    .section-header-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .section-heading { font-size: 15.5px; font-weight: 700; }
+    .filter-pills-row { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .filter-pills-row::-webkit-scrollbar { display: none; }
+    .filter-pill-btn {
+      background-color: var(--surface-card); color: var(--text-secondary);
+      border: 1px solid var(--border-hairline); border-radius: var(--radius-pill);
+      padding: 6px 14px; font-family: inherit; font-size: 12px; font-weight: 600;
+      white-space: nowrap; cursor: pointer; transition: all 0.22s var(--spring);
+    }
+    .filter-pill-btn:active { transform: scale(0.93); }
+    .filter-pill-btn.active { background-color: var(--text-primary); color: #fff; border-color: var(--text-primary); }
+
+    .transactions-style-list { display: flex; flex-direction: column; gap: 12px; }
+    .tx-event-card {
+      background-color: var(--surface-card); border-radius: var(--radius-item);
+      padding: 15px 16px; box-shadow: var(--shadow-card); display: flex; flex-direction: column;
+      gap: 12px; border: 1px solid transparent;
+      transition: transform 0.22s var(--ease-out), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .tx-event-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(17, 24, 39, 0.065); }
+    .tx-event-card.joined { border-color: var(--text-primary); }
+    .tx-main-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 11px; }
+    .tx-left-group { display: flex; align-items: flex-start; gap: 11px; flex: 1; min-width: 0; }
+    .tx-avatar-circle {
+      width: 42px; height: 42px; min-width: 42px; border-radius: var(--radius-pill);
+      background-color: var(--surface-subtle); color: var(--text-primary);
+      display: flex; align-items: center; justify-content: center; font-size: 18px; overflow: hidden;
+      transition: transform 0.25s var(--spring);
+    }
+    .tx-avatar-circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .tx-event-card:hover .tx-avatar-circle { transform: scale(1.08); }
+    .tx-info-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .tx-title { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+    .tx-meta-line { font-size: 11.5px; font-weight: 500; color: var(--text-muted); }
+    .tx-desc-line { font-size: 12px; color: var(--text-secondary); }
+    .tx-right-amount { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+    .tx-prize-main { font-size: 15.5px; font-weight: 800; color: var(--text-primary); }
+    .tx-prize-sub { font-size: 11px; color: var(--text-muted); }
+    .tx-footer-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding-top: 10px; border-top: 1px solid var(--surface-subtle);
+    }
+    .tx-spots-count { font-size: 11.5px; font-weight: 600; color: var(--text-primary); }
+    .tx-deadline { font-size: 11px; color: var(--text-muted); }
+    .btn-tx-pill {
+      background-color: var(--text-primary); color: #fff; border: 1px solid var(--text-primary);
+      border-radius: var(--radius-pill); padding: 7px 14px; font-family: inherit;
+      font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+      transition: transform 0.18s var(--spring), background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .btn-tx-pill:hover { box-shadow: 0 4px 12px rgba(17, 24, 39, 0.2); }
+    .btn-tx-pill:active { transform: scale(0.92); }
+    .btn-tx-pill.joined { background-color: var(--surface-subtle); color: var(--text-primary); border-color: var(--border-hairline); }
+
+    /* Forms */
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-label { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+    .form-input {
+      width: 100%; background-color: var(--bg-app-shell); border: 1px solid var(--border-hairline);
+      border-radius: 14px; padding: 11px 13px; font-family: inherit; font-size: 13.5px; outline: none;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .form-input:focus { border-color: var(--text-primary); background-color: var(--surface-card); box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.06); }
+    .input-wrap { position: relative; }
+    .input-eye-btn {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: transparent; border: none; color: var(--text-secondary); cursor: pointer; font-size: 17px;
+      transition: transform 0.15s var(--spring), color 0.15s ease;
+    }
+    .input-eye-btn:active { transform: translateY(-50%) scale(0.85); }
+
+    /* Bottom Tab Bar */
+    .bottom-tab-bar {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 412px; background-color: var(--surface-card);
+      border-top: 1px solid var(--border-hairline); border-radius: 0 0 var(--radius-shell) var(--radius-shell);
+      padding: 10px 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 800;
+    }
+    @media (max-width: 440px) { .bottom-tab-bar { bottom: 0; max-width: 100%; border-radius: 0; } }
+    .bottom-tabs-grid { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .bottom-tab-btn {
+      background: transparent; border: none; font-family: inherit; color: var(--text-muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; cursor: pointer;
+      transition: color 0.2s ease, transform 0.16s var(--spring);
+    }
+    .bottom-tab-btn:active { transform: scale(0.9); }
+    .bottom-tab-btn i { font-size: 20px; transition: transform 0.25s var(--spring); }
+    .bottom-tab-btn span { font-size: 11px; font-weight: 500; }
+    .bottom-tab-btn.active { color: var(--text-primary); }
+    .bottom-tab-btn.active i { animation: iconPop 0.35s var(--spring); }
+    .bottom-tab-btn.active span { font-weight: 700; }
+    .ios-home-indicator { width: 124px; height: 4px; border-radius: var(--radius-pill); background-color: var(--text-primary); opacity: 0.9; }
+
+    /* Bottom Sheet Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45); backdrop-filter: blur(5px);
+      display: none; align-items: flex-end; justify-content: center; padding: 12px; z-index: 950;
+    }
+    .modal-backdrop.open { display: flex; animation: fadeInBackdrop 0.22s ease forwards; }
+    .modal-card {
+      width: 100%; max-width: 400px; background-color: var(--surface-card); border-radius: 26px;
+      padding: 18px 20px 22px; box-shadow: 0 24px 48px rgba(17, 24, 39, 0.18);
+      display: flex; flex-direction: column; gap: 14px;
+      animation: slideUpSheet 0.34s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      max-height: 88vh; overflow-y: auto;
+    }
+    .sheet-handle { width: 40px; height: 4px; background: var(--border-hairline); border-radius: 99px; margin: 0 auto 2px; }
+    .modal-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .modal-title { font-size: 15px; font-weight: 700; }
+    .modal-summary-box { background-color: var(--bg-app-shell); border-radius: 16px; padding: 13px; display: flex; flex-direction: column; gap: 6px; }
+    .modal-prize-row { background-color: var(--surface-subtle); border-radius: 14px; padding: 10px 13px; display: flex; align-items: center; justify-content: space-between; }
+
+    /* Toast */
+    .toast-container {
+      position: fixed; bottom: 94px; left: 50%; transform: translateX(-50%) translateY(36px) scale(0.95);
+      width: calc(100% - 36px); max-width: 376px; background-color: var(--text-primary); color: #fff;
+      border-radius: var(--radius-pill); padding: 11px 16px; font-size: 12.5px; font-weight: 500;
+      display: flex; align-items: center; gap: 9px; opacity: 0; pointer-events: none;
+      box-shadow: 0 14px 30px rgba(17, 24, 39, 0.25);
+      transition: transform 0.36s var(--spring), opacity 0.22s ease; z-index: 1000;
+    }
+    .toast-container.show { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+  </style>
+</head>
+<body>
+  <main class="app-shell" id="appShell">
+    <!-- TELA DE LOGIN / CRIAR CONTA -->
+    <div id="authGateView" class="auth-gate" style="display:none;">
+      <div class="hero-balance-card clean-enter">
+        <span class="minimal-tag"><i class="ri-trophy-line"></i> BUKUNINSPORTS</span>
+        <h1 class="hero-headline">Entre para competir <span class="muted-accent">de graça.</span></h1>
+        <p class="hero-subtitle">Sua conta fica salva na nuvem, vinculada ao seu usuário do Instagram.</p>
+
+        <div class="auth-tabs" style="width:100%;">
+          <button type="button" class="auth-tab-btn active" id="tabLoginBtn">Entrar</button>
+          <button type="button" class="auth-tab-btn" id="tabRegisterBtn">Criar conta</button>
+        </div>
+
+        <form id="authForm" style="width:100%; display:flex; flex-direction:column; gap:11px; text-align:left;">
+          <div class="form-group" id="nameFieldGroup" style="display:none;">
+            <label class="form-label" for="authName">Seu Nome</label>
+            <input class="form-input" id="authName" type="text" placeholder="Ex: João Silva" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="authInsta">Usuário do Instagram</label>
+            <input class="form-input" id="authInsta" type="text" placeholder="@seuusuario" required />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="authPass">Senha</label>
+            <div class="input-wrap">
+              <input class="form-input" id="authPass" type="password" placeholder="Sua senha" required />
+              <button type="button" class="input-eye-btn" id="togglePassBtn" aria-label="Mostrar senha">
+                <i class="ri-eye-line"></i>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-solid-black has-ripple" id="authSubmitBtn" style="margin-top:4px;">
+            Entrar na Plataforma
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- APP PRINCIPAL -->
+    <div id="mainAppView" style="display:none; flex-direction:column; gap:14px;">
+      <header class="minimal-header">
+        <div class="header-left">
+          <button type="button" class="avatar-btn has-ripple" id="btnOpenProfile" title="Meu Perfil">AT</button>
+          <span class="header-welcome-text" id="headerGreeting">Olá, Atleta</span>
+        </div>
+
+        <div class="header-right-actions">
+          <button type="button" class="circle-icon-btn has-ripple" id="btnToggleSound" title="Ativar/Desativar sons">
+            <i class="ri-volume-up-line" id="soundIcon"></i>
+          </button>
+          <button type="button" class="circle-icon-btn has-ripple" id="btnRefreshData" title="Atualizar dados">
+            <i class="ri-refresh-line" id="refreshIcon"></i>
+          </button>
+          <button type="button" class="circle-icon-btn notif-dot-wrap has-ripple" id="btnNotifs" title="Notificações">
+            <i class="ri-notification-3-line"></i>
+            <span class="notif-dot" id="notifDot" style="display:none;"></span>
+          </button>
+        </div>
+      </header>
+
+      <div id="screenContent"></div>
+    </div>
+  </main>
+
+  <!-- Bottom Tab Bar -->
+  <nav class="bottom-tab-bar" id="bottomTabBar" style="display:none;">
+    <div class="bottom-tabs-grid">
+      <button type="button" class="bottom-tab-btn active" data-tab="inicio">
+        <i class="ri-home-5-fill"></i><span>Início</span>
+      </button>
+      <button type="button" class="bottom-tab-btn" data-tab="competicoes">
+        <i class="ri-trophy-line"></i><span>Competições</span>
+      </button>
+      <button type="button" class="bottom-tab-btn" data-tab="desafios">
+        <i class="ri-flashlight-line"></i><span>Desafios</span>
+      </button>
+      <button type="button" class="bottom-tab-btn" data-tab="ranking">
+        <i class="ri-bar-chart-2-line"></i><span>Ranking</span>
+      </button>
+    </div>
+    <div class="ios-home-indicator"></div>
+  </nav>
+
+  <!-- Bottom Sheet Modal -->
+  <div class="modal-backdrop" id="eventModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <h3 class="modal-title" id="modalTitle">Detalhes</h3>
+        <button type="button" class="circle-icon-btn has-ripple" style="width:34px;height:34px;min-width:34px;" id="btnCloseModal">
+          <i class="ri-close-line"></i>
+        </button>
+      </div>
+      <div id="modalDynamicBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-container" id="toastBox">
+    <i class="ri-checkbox-circle-line" id="toastIcon"></i>
+    <span id="toastMessage">Pronto!</span>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. MOTOR DE SOM (Web Audio API)
+       ========================================================================== */
+    const SOUND_KEY = "arena_sound_enabled";
+    let soundEnabled = localStorage.getItem(SOUND_KEY) !== "false";
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type = "sine", volume = 0.08, delay = 0, freqEnd = null) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+
+      const now = ctx.currentTime + delay;
+      osc.frequency.setValueAtTime(freq, now);
+      if (freqEnd) osc.frequency.exponentialRampToValueAtTime(freqEnd, now + duration);
+
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    const SoundFX = {
+      tap: () => playTone(520, 0.06, "sine", 0.045, 0, 380),
+      switchTab: () => playTone(440, 0.06, "triangle", 0.04, 0, 620),
+      modalOpen: () => playTone(320, 0.12, "sine", 0.055, 0, 560),
+      modalClose: () => playTone(480, 0.1, "sine", 0.045, 0, 280),
+      refresh: () => {
+        playTone(540, 0.06, "sine", 0.04, 0);
+        playTone(720, 0.08, "sine", 0.04, 0.06);
+      },
+      success: () => {
+        playTone(523.25, 0.12, "sine", 0.07, 0);
+        playTone(659.25, 0.14, "sine", 0.07, 0.07);
+        playTone(783.99, 0.24, "sine", 0.08, 0.14);
+      },
+      error: () => {
+        playTone(220, 0.12, "triangle", 0.07, 0, 170);
+        playTone(170, 0.16, "triangle", 0.06, 0.09, 130);
+      },
+      cancel: () => playTone(360, 0.1, "sine", 0.05, 0, 220)
+    };
+
+    function updateSoundIcon() {
+      const icon = document.getElementById("soundIcon");
+      if (icon) icon.className = soundEnabled ? "ri-volume-up-line" : "ri-volume-mute-line";
+    }
+
+    /* ==========================================================================
+       2. EFEITOS VISUAIS (RIPPLE & CONFETE)
+       ========================================================================== */
+    function createRipple(e) {
+      const btn = e.currentTarget;
+      const circle = document.createElement("span");
+      const diameter = Math.max(btn.clientWidth, btn.clientHeight);
+      const radius = diameter / 2;
+      const rect = btn.getBoundingClientRect();
+
+      circle.style.width = circle.style.height = `${diameter}px`;
+      circle.style.left = `${e.clientX - rect.left - radius}px`;
+      circle.style.top = `${e.clientY - rect.top - radius}px`;
+      circle.classList.add("ripple-circle");
+
+      if (btn.classList.contains("circle-icon-btn") || btn.classList.contains("btn-outline-pill") || btn.classList.contains("joined")) {
+        circle.classList.add("ripple-dark");
+      }
+
+      const existing = btn.getElementsByClassName("ripple-circle")[0];
+      if (existing) existing.remove();
+      btn.appendChild(circle);
+    }
+
+    function fireConfetti() {
+      const colors = ["#111827", "#10B981", "#F59E0B", "#3B82F6", "#6366F1"];
+      for (let i = 0; i < 28; i++) {
+        const piece = document.createElement("div");
+        piece.className = "confetti-piece";
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.left = `${50 + (Math.random() - 0.5) * 60}vw`;
+        piece.style.top = `${30 + Math.random() * 15}vh`;
+        piece.style.animationDuration = `${0.75 + Math.random() * 0.5}s`;
+        piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 1300);
+      }
+    }
+
+    function triggerShake(el) {
+      if (!el) return;
+      el.classList.remove("shake");
+      void el.offsetWidth;
+      el.classList.add("shake");
+    }
+
+    /* ==========================================================================
+       3. CONFIGURAÇÃO DO SUPABASE
+       ========================================================================== */
+    const SUPABASE_URL = "https://taxpoiqebcdsktcnnemf.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_QFfmEVM1HdNlKIj3EUESNw__Cy0Lt59";
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const SESSION_KEY = "arena_sb_current_user";
+
+    /* ==========================================================================
+       4. ESTADO DA APLICAÇÃO
+       ========================================================================== */
+    let currentUser = null;
+    let eventsCache = [];
+    let bannersCache = [];
+    let registrationsMap = {};
+    let rankingCache = [];
+    let activeTab = "inicio";
+    let activeFilter = "all";
+    let searchTerm = "";
+    let authMode = "login";
+    let toastTimeout = null;
+    let bannerIndex = 0;
+    let bannerTimer = null;
+
+    const authGateView = document.getElementById("authGateView");
+    const mainAppView = document.getElementById("mainAppView");
+    const bottomTabBar = document.getElementById("bottomTabBar");
+    const screenContent = document.getElementById("screenContent");
+    const eventModal = document.getElementById("eventModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalDynamicBody = document.getElementById("modalDynamicBody");
+
+    /* ==========================================================================
+       5. UTILITÁRIOS & UPLOAD DE AVATAR
+       ========================================================================== */
+    function normalizeInsta(raw) {
+      const clean = (raw || "").trim().toLowerCase().replace(/\s+/g, "").replace(/^@+/, "");
+      return clean ? "@" + clean : "";
+    }
+
+    async function hashPassword(password) {
+      const data = new TextEncoder().encode(password + "::arena_salt_v1");
+      const buf = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function showToast(msg, type = "success") {
+      document.getElementById("toastMessage").textContent = msg;
+      document.getElementById("toastIcon").className = type === "error" ? "ri-error-warning-line" : "ri-checkbox-circle-line";
+      const box = document.getElementById("toastBox");
+      box.classList.add("show");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => box.classList.remove("show"), 3000);
+    }
+
+    function getInitials(name) {
+      return (name || "AT").trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase();
+    }
+
+    function maskPhone(val) {
+      const d = val.replace(/\D/g, "").slice(0, 11);
+      if (d.length <= 2) return d;
+      if (d.length <= 7) return `(${d.slice(0,2)}) ${d.slice(2)}`;
+      return `(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`;
+    }
+
+    function compressImageToBlob(file, maxSize = 512, quality = 0.84) {
+      return new Promise((resolve, reject) => {
+        if (!file.type.startsWith("image/")) return reject(new Error("Selecione um arquivo de imagem válido."));
+        if (file.size > 5 * 1024 * 1024) return reject(new Error("A imagem deve ter no máximo 5 MB."));
+
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Formato de imagem não suportado."));
+          img.onload = () => {
+            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Falha ao processar a imagem.")), "image/jpeg", quality);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadAvatarFile(file, instagram) {
+      const blob = await compressImageToBlob(file);
+      const cleanHandle = instagram.replace(/^@+/, "");
+      const filePath = `${cleanHandle}/${Date.now()}.jpg`;
+
+      const { error: uploadError } = await sb.storage
+        .from("avatars")
+        .upload(filePath, blob, { contentType: "image/jpeg", cacheControl: "3600", upsert: true });
+      if (uploadError) throw uploadError;
+
+      const { data } = sb.storage.from("avatars").getPublicUrl(filePath);
+      return data.publicUrl;
+    }
+
+    function renderSkeleton() {
+      screenContent.innerHTML = `
+        <div class="clean-card" style="gap:10px;">
+          <div class="skeleton" style="height:18px;width:45%;"></div>
+          <div class="skeleton" style="height:28px;width:85%;"></div>
+          <div class="skeleton" style="height:14px;width:65%;"></div>
+          <div class="skeleton" style="height:44px;width:100%;border-radius:99px;"></div>
+        </div>
+        <div class="clean-card" style="gap:10px;">
+          <div class="skeleton" style="height:18px;width:55%;"></div>
+          <div class="skeleton" style="height:56px;width:100%;"></div>
+          <div class="skeleton" style="height:56px;width:100%;"></div>
+        </div>
+      `;
+    }
+
+    function bindRipples() {
+      document.querySelectorAll(".has-ripple").forEach(btn => {
+        btn.removeEventListener("pointerdown", createRipple);
+        btn.addEventListener("pointerdown", createRipple);
+      });
+    }
+
+    /* ==========================================================================
+       6. SINCRONIZAÇÃO COM SUPABASE
+       ========================================================================== */
+    async function loadUserData() {
+      if (!currentUser) return;
+      renderSkeleton();
+
+      const [eventsRes, regsRes, rankRes, bannersRes] = await Promise.all([
+        sb.from("events").select("*").order("created_at", { ascending: true }),
+        sb.from("registrations").select("*").eq("user_instagram", currentUser.instagram),
+        sb.from("users").select("instagram, name, points, wins, played, avatar_url").order("points", { ascending: false }).limit(10),
+        sb.from("banners").select("*").eq("is_active", true).order("sort_order", { ascending: true }).order("created_at", { ascending: false })
+      ]);
+
+      if (eventsRes.error) {
+        SoundFX.error();
+        showToast("Erro ao carregar eventos do Supabase.", "error");
+        console.error(eventsRes.error);
+      } else {
+        eventsCache = eventsRes.data || [];
+      }
+
+      registrationsMap = {};
+      if (!regsRes.error && regsRes.data) {
+        regsRes.data.forEach(r => { registrationsMap[r.event_id] = r; });
+      }
+
+      if (!rankRes.error && rankRes.data) rankingCache = rankRes.data;
+      bannersCache = bannersRes.error ? [] : (bannersRes.data || []);
+      if (bannerIndex >= bannersCache.length) bannerIndex = 0;
+
+      updateHeader();
+      renderCurrentTab();
+    }
+
+    function updateHeader() {
+      if (!currentUser) return;
+      const firstName = (currentUser.name || currentUser.instagram).split(" ")[0];
+      document.getElementById("headerGreeting").textContent = `Olá, ${firstName}`;
+
+      const avatarBtn = document.getElementById("btnOpenProfile");
+      if (currentUser.avatar_url) {
+        avatarBtn.innerHTML = `<img src="${currentUser.avatar_url}" alt="Foto de ${firstName}" />`;
+      } else {
+        avatarBtn.textContent = getInitials(currentUser.name || currentUser.instagram);
+      }
+
+      const hasUnread = eventsCache.some(e => !(currentUser.read_notifications || []).includes(e.id));
+      document.getElementById("notifDot").style.display = hasUnread ? "block" : "none";
+    }
+
+    /* ==========================================================================
+       7. CARROSSEL DE BANNERS (VÍDEO / IMAGEM)
+       ========================================================================== */
+    function renderBannerCarousel() {
+      if (!bannersCache.length) return "";
+      return `
+        <section class="banner-carousel clean-enter" id="bannerCarousel">
+          <div class="banner-track" id="bannerTrack" style="transform:translateX(-${bannerIndex * 100}%);">
+            ${bannersCache.map(bn => `
+              <div class="banner-slide">
+                ${bn.media_type === "video"
+                  ? `<video src="${bn.media_url}" muted loop playsinline autoplay preload="metadata"></video>`
+                  : `<img src="${bn.media_url}" alt="${bn.title}" />`}
+                <div class="banner-overlay">
+                  <div class="banner-title">${bn.title}</div>
+                  ${bn.subtitle ? `<div class="banner-sub">${bn.subtitle}</div>` : ""}
+                  ${bn.cta_label ? `<button type="button" class="banner-cta" data-bn-tab="${bn.cta_tab || "competicoes"}">${bn.cta_label}</button>` : ""}
+                </div>
+              </div>
+            `).join("")}
+          </div>
+          <button type="button" class="banner-mute-btn" id="btnBannerMute" title="Som do vídeo">
+            <i class="ri-volume-mute-line" id="bannerMuteIcon"></i>
+          </button>
+          ${bannersCache.length > 1 ? `
+            <div class="banner-dots">
+              ${bannersCache.map((_, i) => `<button type="button" class="banner-dot ${i === bannerIndex ? "active" : ""}" data-bn-idx="${i}"></button>`).join("")}
+            </div>
+          ` : ""}
+        </section>
+      `;
+    }
+
+    function startBannerAutoplay() {
+      clearInterval(bannerTimer);
+      const track = document.getElementById("bannerTrack");
+      if (!track || !bannersCache.length) return;
+
+      const syncVideos = () => {
+        track.querySelectorAll("video").forEach((v, idx) => {
+          if (idx === bannerIndex) v.play().catch(() => {});
+          else v.pause();
+        });
+      };
+      syncVideos();
+
+      if (bannersCache.length > 1) {
+        bannerTimer = setInterval(() => {
+          if (activeTab !== "inicio" || eventModal.classList.contains("open")) return;
+          bannerIndex = (bannerIndex + 1) % bannersCache.length;
+          track.style.transform = `translateX(-${bannerIndex * 100}%)`;
+          document.querySelectorAll(".banner-dot").forEach((d, i) => d.classList.toggle("active", i === bannerIndex));
+          syncVideos();
+        }, 5500);
+      }
+
+      document.querySelectorAll("[data-bn-idx]").forEach(dot => {
+        dot.onclick = () => {
+          SoundFX.tap();
+          bannerIndex = Number(dot.dataset.bnIdx);
+          track.style.transform = `translateX(-${bannerIndex * 100}%)`;
+          document.querySelectorAll(".banner-dot").forEach((d, i) => d.classList.toggle("active", i === bannerIndex));
+          syncVideos();
+        };
+      });
+
+      document.querySelectorAll("[data-bn-tab]").forEach(btn => {
+        btn.onclick = () => { SoundFX.tap(); switchTab(btn.dataset.bnTab); };
+      });
+
+      const muteBtn = document.getElementById("btnBannerMute");
+      if (muteBtn) {
+        muteBtn.onclick = () => {
+          const currentVid = track.querySelectorAll("video")[bannerIndex];
+          if (!currentVid) return;
+          currentVid.muted = !currentVid.muted;
+          document.getElementById("bannerMuteIcon").className = currentVid.muted ? "ri-volume-mute-line" : "ri-volume-up-line";
+        };
+      }
+    }
+
+    /* ==========================================================================
+       8. RENDERIZAÇÃO DAS TELAS (SPA)
+       ========================================================================== */
+    function renderEventIcon(item) {
+      if (item.icon_url) {
+        return `<img src="${item.icon_url}" alt="${item.title}" />`;
+      }
+      const remixClass = (item.icon_class && item.icon_class.startsWith("ri-"))
+        ? item.icon_class
+        : (item.category === "esports" ? "ri-gamepad-line" : "ri-football-line");
+      return `<i class="${remixClass}"></i>`;
+    }
+
+    function renderEventCard(item, index = 0) {
+      const reg = registrationsMap[item.id];
+      const joined = Boolean(reg);
+      const hidden = currentUser?.privacy_hidden;
+
+      return `
+        <article class="tx-event-card stagger-item ${joined ? "joined" : ""}" style="--i:${index}">
+          <div class="tx-main-row">
+            <div class="tx-left-group">
+              <div class="tx-avatar-circle">${renderEventIcon(item)}</div>
+              <div class="tx-info-col">
+                <h3 class="tx-title">${item.title}</h3>
+                <span class="tx-meta-line">${item.type_label} • ${item.sport}</span>
+                <p class="tx-desc-line">${item.description}</p>
+              </div>
+            </div>
+            <div class="tx-right-amount">
+              <span class="tx-prize-main">${hidden ? "R$ ••" : item.prize_amount}</span>
+              <span class="tx-prize-sub">${item.prize_suffix}</span>
+            </div>
+          </div>
+          <div class="tx-footer-row">
+            <div>
+              <div class="tx-spots-count">${joined ? "Vaga garantida • Grátis" : `${item.spots} vagas restantes • Grátis`}</div>
+              <div class="tx-deadline">${item.deadline}</div>
+            </div>
+            <button type="button" class="btn-tx-pill has-ripple ${joined ? "joined" : ""}" data-event-id="${item.id}">
+              <span>${joined ? "Inscrito" : "Participar"}</span>
+              <i class="${joined ? "ri-check-line" : "ri-arrow-right-up-line"}"></i>
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function bindEventButtons() {
+      document.querySelectorAll("[data-event-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const item = eventsCache.find(e => e.id === btn.getAttribute("data-event-id"));
+          if (item) {
+            SoundFX.modalOpen();
+            openEventModal(item);
+          }
+        });
+      });
+      bindRipples();
+    }
+
+    function renderCurrentTab() {
+      clearInterval(bannerTimer);
+
+      if (activeTab === "inicio") {
+        const hidden = currentUser?.privacy_hidden;
+        screenContent.innerHTML = `
+          ${renderBannerCarousel()}
+
+          <section class="hero-balance-card clean-enter">
+            <div class="hero-top-row">
+              <span class="minimal-tag">100% GRATUITO • SUPABASE</span>
+              <button type="button" class="circle-icon-btn has-ripple" style="width:32px;height:32px;min-width:32px;" id="btnTogglePrivacy">
+                <i class="${hidden ? "ri-eye-off-line" : "ri-eye-line"}"></i>
+              </button>
+            </div>
+            <h1 class="hero-headline">Campeonatos e desafios <span class="muted-accent">que valem dinheiro.</span></h1>
+            <p class="hero-subtitle">Inscrição R$ 0,00. Suas vagas e comprovantes ficam salvos na sua conta ${currentUser.instagram}.</p>
+            <button type="button" class="btn-solid-black has-ripple" id="btnHeroGoEvents">
+              <span>Ver Competições Abertas</span><i class="ri-arrow-right-up-line"></i>
+            </button>
+          </section>
+
+          <nav class="quick-actions-card clean-enter" style="animation-delay:60ms;">
+            <button type="button" class="quick-action-item" data-go="inicio"><span class="quick-action-circle"><i class="ri-home-5-line"></i></span><span class="quick-action-label">Início</span></button>
+            <button type="button" class="quick-action-item" data-go="competicoes"><span class="quick-action-circle"><i class="ri-trophy-line"></i></span><span class="quick-action-label">Competições</span></button>
+            <button type="button" class="quick-action-item" data-go="desafios"><span class="quick-action-circle"><i class="ri-flashlight-line"></i></span><span class="quick-action-label">Desafios</span></button>
+            <button type="button" class="quick-action-item" data-go="ranking"><span class="quick-action-circle"><i class="ri-bar-chart-2-line"></i></span><span class="quick-action-label">Ranking</span></button>
+          </nav>
+
+          <div class="section-header-row clean-enter" style="animation-delay:110ms;"><h2 class="section-heading">Em destaque</h2></div>
+          <div class="transactions-style-list">${eventsCache.map((e, i) => renderEventCard(e, i + 1)).join("")}</div>
+        `;
+        document.getElementById("btnHeroGoEvents")?.addEventListener("click", () => { SoundFX.tap(); switchTab("competicoes"); });
+        document.getElementById("btnTogglePrivacy")?.addEventListener("click", togglePrivacy);
+        document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", () => switchTab(b.getAttribute("data-go"))));
+        bindEventButtons();
+        startBannerAutoplay();
+        return;
+      }
+
+      if (activeTab === "competicoes" || activeTab === "desafios") {
+        const list = eventsCache.filter(item => {
+          if (activeTab === "desafios" && item.type_label.toLowerCase() !== "desafio") return false;
+          if (activeFilter === "joined" && !registrationsMap[item.id]) return false;
+          if (activeFilter !== "all" && activeFilter !== "joined" && item.category !== activeFilter) return false;
+          if (searchTerm && !(`${item.title} ${item.sport}`).toLowerCase().includes(searchTerm.toLowerCase())) return false;
+          return true;
+        });
+
+        screenContent.innerHTML = `
+          <div class="section-header-row clean-enter">
+            <h2 class="section-heading">${activeTab === "desafios" ? "Desafios Rápidos" : "Competições"}</h2>
+          </div>
+          <input class="form-input clean-enter" id="searchEventsInput" type="search" placeholder="Buscar modalidade ou torneio..." value="${searchTerm}" />
+          <div class="filter-pills-row clean-enter">
+            <button type="button" class="filter-pill-btn ${activeFilter === "all" ? "active" : ""}" data-f="all">Todos</button>
+            <button type="button" class="filter-pill-btn ${activeFilter === "esports" ? "active" : ""}" data-f="esports">E-Sports</button>
+            <button type="button" class="filter-pill-btn ${activeFilter === "society" ? "active" : ""}" data-f="society">Society</button>
+            <button type="button" class="filter-pill-btn ${activeFilter === "joined" ? "active" : ""}" data-f="joined">Meus Inscritos</button>
+          </div>
+          <div class="transactions-style-list">
+            ${list.length ? list.map((e, i) => renderEventCard(e, i)).join("") : `<div class="clean-card" style="text-align:center;color:var(--text-secondary);">Nenhuma competição encontrada.</div>`}
+          </div>
+        `;
+        document.getElementById("searchEventsInput")?.addEventListener("input", e => { searchTerm = e.target.value; renderCurrentTab(); });
+        document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
+          SoundFX.tap();
+          activeFilter = b.getAttribute("data-f");
+          renderCurrentTab();
+        }));
+        bindEventButtons();
+        return;
+      }
+
+      if (activeTab === "ranking") {
+        screenContent.innerHTML = `
+          <div class="section-header-row clean-enter"><h2 class="section-heading">Ranking Geral</h2></div>
+          <div class="transactions-style-list">
+            ${rankingCache.map((u, i) => `
+              <div class="tx-event-card stagger-item" style="--i:${i};flex-direction:row;align-items:center;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:12px;">
+                  <div class="tx-avatar-circle" style="font-weight:800;font-size:14px;">
+                    ${u.avatar_url ? `<img src="${u.avatar_url}" alt="${u.name}" />` : `#${i + 1}`}
+                  </div>
+                  <div>
+                    <div class="tx-title">${u.name}</div>
+                    <div class="tx-meta-line">#${i + 1} • ${u.instagram} • ${u.wins} vitórias</div>
+                  </div>
+                </div>
+                <div class="tx-prize-main">${u.points} pts</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }
+    }
+
+    function switchTab(tab) {
+      if (activeTab !== tab) SoundFX.switchTab();
+      activeTab = tab;
+      document.querySelectorAll(".bottom-tab-btn").forEach(b => b.classList.toggle("active", b.getAttribute("data-tab") === tab));
+      renderCurrentTab();
+    }
+
+    async function togglePrivacy() {
+      SoundFX.tap();
+      const nextVal = !currentUser.privacy_hidden;
+      const { error } = await sb.from("users").update({ privacy_hidden: nextVal }).eq("instagram", currentUser.instagram);
+      if (error) {
+        SoundFX.error();
+        return showToast("Erro ao salvar preferência.", "error");
+      }
+      currentUser.privacy_hidden = nextVal;
+      renderCurrentTab();
+    }
+
+    /* ==========================================================================
+       9. MODAIS (INSCRIÇÃO / COMPROVANTE / PERFIL)
+       ========================================================================== */
+    function closeModal() {
+      if (eventModal.classList.contains("open")) {
+        SoundFX.modalClose();
+        eventModal.classList.remove("open");
+        if (activeTab === "inicio") startBannerAutoplay();
+      }
+    }
+
+    function openEventModal(item) {
+      clearInterval(bannerTimer);
+      const reg = registrationsMap[item.id];
+      modalTitle.textContent = reg ? "Comprovante de Inscrição" : "Inscrição Gratuita";
+
+      if (reg) {
+        modalDynamicBody.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <div class="modal-summary-box">
+              <div class="tx-title">${item.title}</div>
+              <div class="tx-desc-line"><strong>Código:</strong> ${reg.ticket_code}</div>
+              <div class="tx-desc-line"><strong>Atleta/Equipe:</strong> ${reg.athlete_name}</div>
+              <div class="tx-desc-line"><strong>WhatsApp:</strong> ${reg.contact}</div>
+            </div>
+            <div class="modal-prize-row">
+              <span class="tx-meta-line" style="font-weight:600;color:var(--text-secondary);">Premiação</span>
+              <span class="tx-prize-main">${item.prize_amount} ${item.prize_suffix}</span>
+            </div>
+            <button type="button" class="btn-outline-pill has-ripple" id="btnCancelReg">Cancelar Inscrição</button>
+            <button type="button" class="btn-solid-black has-ripple" id="btnCloseDone">Fechar</button>
+          </div>
+        `;
+        eventModal.classList.add("open");
+        bindRipples();
+        document.getElementById("btnCloseDone").onclick = closeModal;
+        document.getElementById("btnCancelReg").onclick = async () => {
+          const { error } = await sb.rpc("cancel_event", { p_user_instagram: currentUser.instagram, p_event_id: item.id });
+          if (error) {
+            SoundFX.error();
+            return showToast("Erro ao cancelar inscrição.", "error");
+          }
+          SoundFX.cancel();
+          eventModal.classList.remove("open");
+          showToast("Inscrição cancelada.");
+          await loadUserData();
+        };
+        return;
+      }
+
+      modalDynamicBody.innerHTML = `
+        <form id="quickJoinForm" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="modal-summary-box">
+            <div class="tx-title">${item.title}</div>
+            <div class="tx-desc-line">${item.rules}</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="athleteName">Seu Nick ou Nome da Equipe</label>
+            <input class="form-input" id="athleteName" required placeholder="Ex: ${currentUser.name}" value="${currentUser.name}" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="athleteContact">WhatsApp</label>
+            <input class="form-input" id="athleteContact" required placeholder="(11) 99999-9999" />
+          </div>
+          <button type="submit" class="btn-solid-black has-ripple" id="btnSubmitJoin">Confirmar Inscrição Gratuita</button>
+        </form>
+      `;
+      eventModal.classList.add("open");
+      bindRipples();
+      const phoneInput = document.getElementById("athleteContact");
+      phoneInput.addEventListener("input", e => { e.target.value = maskPhone(e.target.value); });
+
+      document.getElementById("quickJoinForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("btnSubmitJoin");
+        btn.disabled = true;
+        const ticket = "AR-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+
+        const { error } = await sb.rpc("join_event", {
+          p_user_instagram: currentUser.instagram,
+          p_event_id: item.id,
+          p_athlete_name: document.getElementById("athleteName").value.trim(),
+          p_contact: phoneInput.value.trim(),
+          p_ticket_code: ticket
+        });
+
+        btn.disabled = false;
+        if (error) {
+          SoundFX.error();
+          triggerShake(e.target);
+          return showToast(error.message || "Erro ao confirmar inscrição.", "error");
+        }
+        SoundFX.success();
+        fireConfetti();
+        eventModal.classList.remove("open");
+        showToast("Inscrição confirmada na nuvem!");
+        await loadUserData();
+      };
+    }
+
+    function openProfileModal() {
+      clearInterval(bannerTimer);
+      SoundFX.modalOpen();
+      modalTitle.textContent = "Meu Perfil";
+      let pendingAvatarFile = null;
+      let removeAvatar = false;
+
+      modalDynamicBody.innerHTML = `
+        <form id="profileForm" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="modal-summary-box">
+            <div class="profile-avatar-uploader">
+              <div class="profile-avatar-preview" id="profileAvatarPreview">
+                ${currentUser.avatar_url ? `<img src="${currentUser.avatar_url}" alt="Avatar" />` : getInitials(currentUser.name || currentUser.instagram)}
+              </div>
+              <div class="profile-avatar-actions">
+                <div class="tx-title">${currentUser.instagram}</div>
+                <div style="display:flex;gap:6px;">
+                  <label class="btn-outline-pill has-ripple" for="avatarFileInput" style="padding:8px 10px;font-size:12px;">
+                    <i class="ri-upload-2-line"></i> Enviar foto
+                  </label>
+                  <button type="button" class="btn-outline-pill has-ripple" id="btnRemoveAvatar" style="width:auto;padding:8px 10px;font-size:12px;${currentUser.avatar_url ? "" : "display:none;"}">
+                    <i class="ri-delete-bin-line"></i>
+                  </button>
+                </div>
+                <input type="file" id="avatarFileInput" accept="image/*" style="display:none;" />
+              </div>
+            </div>
+            <div class="tx-desc-line" style="margin-top:4px;">
+              Pontos: ${currentUser.points} • Vitórias: ${currentUser.wins} • Inscrições ativas: ${Object.keys(registrationsMap).length}
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="editNameInput">Nome de exibição</label>
+            <input class="form-input" id="editNameInput" value="${currentUser.name}" required />
+          </div>
+
+          <button type="submit" class="btn-solid-black has-ripple" id="btnSaveProfile">Salvar Perfil</button>
+          <button type="button" class="btn-outline-pill has-ripple" id="btnLogout">Sair da conta</button>
+        </form>
+      `;
+      eventModal.classList.add("open");
+      bindRipples();
+
+      const fileInput = document.getElementById("avatarFileInput");
+      const preview = document.getElementById("profileAvatarPreview");
+      const removeBtn = document.getElementById("btnRemoveAvatar");
+
+      fileInput.onchange = () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        pendingAvatarFile = file;
+        removeAvatar = false;
+        const reader = new FileReader();
+        reader.onload = () => { preview.innerHTML = `<img src="${reader.result}" alt="Prévia" />`; };
+        reader.readAsDataURL(file);
+        removeBtn.style.display = "inline-flex";
+        SoundFX.tap();
+      };
+
+      removeBtn.onclick = () => {
+        pendingAvatarFile = null;
+        fileInput.value = "";
+        removeAvatar = true;
+        preview.textContent = getInitials(document.getElementById("editNameInput").value || currentUser.instagram);
+        removeBtn.style.display = "none";
+        SoundFX.cancel();
+      };
+
+      document.getElementById("profileForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById("btnSaveProfile");
+        const newName = document.getElementById("editNameInput").value.trim();
+        btn.disabled = true;
+
+        try {
+          let avatarUrl = currentUser.avatar_url || null;
+          if (pendingAvatarFile) avatarUrl = await uploadAvatarFile(pendingAvatarFile, currentUser.instagram);
+          else if (removeAvatar) avatarUrl = null;
+
+          const { error } = await sb.from("users").update({ name: newName, avatar_url: avatarUrl }).eq("instagram", currentUser.instagram);
+          if (error) throw error;
+
+          currentUser.name = newName;
+          currentUser.avatar_url = avatarUrl;
+          updateHeader();
+          if (activeTab === "ranking") await loadUserData();
+          SoundFX.success();
+          eventModal.classList.remove("open");
+          showToast("Perfil atualizado!");
+        } catch (err) {
+          SoundFX.error();
+          triggerShake(e.target);
+          showToast(err.message || "Erro ao salvar perfil.", "error");
+        } finally {
+          btn.disabled = false;
+        }
+      };
+
+      document.getElementById("btnLogout").onclick = () => {
+        SoundFX.cancel();
+        localStorage.removeItem(SESSION_KEY);
+        currentUser = null;
+        eventModal.classList.remove("open");
+        showAuthView();
+      };
+    }
+
+    /* ==========================================================================
+       10. AUTENTICAÇÃO VIA SUPABASE
+       ========================================================================== */
+    function showAuthView() {
+      clearInterval(bannerTimer);
+      authGateView.style.display = "flex";
+      mainAppView.style.display = "none";
+      bottomTabBar.style.display = "none";
+    }
+
+    function showAppView() {
+      authGateView.style.display = "none";
+      mainAppView.style.display = "flex";
+      bottomTabBar.style.display = "flex";
+    }
+
+    document.getElementById("tabLoginBtn").onclick = () => {
+      SoundFX.tap();
+      authMode = "login";
+      document.getElementById("tabLoginBtn").classList.add("active");
+      document.getElementById("tabRegisterBtn").classList.remove("active");
+      document.getElementById("nameFieldGroup").style.display = "none";
+      document.getElementById("authSubmitBtn").textContent = "Entrar na Plataforma";
+    };
+
+    document.getElementById("tabRegisterBtn").onclick = () => {
+      SoundFX.tap();
+      authMode = "register";
+      document.getElementById("tabRegisterBtn").classList.add("active");
+      document.getElementById("tabLoginBtn").classList.remove("active");
+      document.getElementById("nameFieldGroup").style.display = "flex";
+      document.getElementById("authSubmitBtn").textContent = "Criar Conta Gratuita";
+    };
+
+    document.getElementById("togglePassBtn").onclick = () => {
+      SoundFX.tap();
+      const inp = document.getElementById("authPass");
+      inp.type = inp.type === "password" ? "text" : "password";
+    };
+
+    document.getElementById("authForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const btn = document.getElementById("authSubmitBtn");
+      const insta = normalizeInsta(document.getElementById("authInsta").value);
+      const pass = document.getElementById("authPass").value;
+      const name = document.getElementById("authName").value.trim() || insta.slice(1);
+
+      if (!insta || insta.length < 3) {
+        SoundFX.error();
+        triggerShake(form);
+        return showToast("Informe um @instagram válido.", "error");
+      }
+
+      btn.disabled = true;
+      const passHash = await hashPassword(pass);
+
+      if (authMode === "register") {
+        const { data, error } = await sb.from("users").insert({ instagram: insta, name, password_hash: passHash }).select("*").single();
+        btn.disabled = false;
+        if (error) {
+          SoundFX.error();
+          triggerShake(form);
+          return showToast(error.code === "23505" ? "Esse @instagram já está cadastrado." : "Erro ao criar conta.", "error");
+        }
+        currentUser = data;
+      } else {
+        const { data, error } = await sb.from("users").select("*").eq("instagram", insta).single();
+        btn.disabled = false;
+        if (error || !data || data.password_hash !== passHash) {
+          SoundFX.error();
+          triggerShake(form);
+          return showToast("Usuário ou senha incorretos.", "error");
+        }
+        currentUser = data;
+      }
+
+      SoundFX.success();
+      localStorage.setItem(SESSION_KEY, currentUser.instagram);
+      showAppView();
+      await loadUserData();
+    };
+
+    /* ==========================================================================
+       11. INICIALIZAÇÃO
+       ========================================================================== */
+    document.addEventListener("DOMContentLoaded", async () => {
+      updateSoundIcon();
+      bindRipples();
+
+      document.getElementById("btnToggleSound").onclick = () => {
+        soundEnabled = !soundEnabled;
+        localStorage.setItem(SOUND_KEY, soundEnabled);
+        updateSoundIcon();
+        if (soundEnabled) SoundFX.tap();
+        showToast(soundEnabled ? "Sons ativados" : "Sons silenciados");
+      };
+
+      document.getElementById("btnCloseModal").onclick = closeModal;
+      eventModal.onclick = e => { if (e.target === eventModal) closeModal(); };
+      document.getElementById("btnOpenProfile").onclick = openProfileModal;
+      document.getElementById("btnRefreshData").onclick = async () => {
+        SoundFX.refresh();
+        const icon = document.getElementById("refreshIcon");
+        icon.classList.remove("spinning");
+        void icon.offsetWidth;
+        icon.classList.add("spinning");
+        await loadUserData();
+      };
+      document.getElementById("btnNotifs").onclick = async () => {
+        SoundFX.tap();
+        const ids = eventsCache.map(e => e.id);
+        await sb.from("users").update({ read_notifications: ids }).eq("instagram", currentUser.instagram);
+        currentUser.read_notifications = ids;
+        updateHeader();
+        showToast("Todas as notificações marcadas como lidas.");
+      };
+      document.querySelectorAll(".bottom-tab-btn").forEach(b => {
+        b.onclick = () => switchTab(b.getAttribute("data-tab"));
+      });
+
+      const savedInsta = localStorage.getItem(SESSION_KEY);
+      if (savedInsta) {
+        const { data } = await sb.from("users").select("*").eq("instagram", savedInsta).single();
+        if (data) {
+          currentUser = data;
+          showAppView();
+          await loadUserData();
+          return;
+        }
+      }
+      showAuthView();
+    });
+  </script>
+</body>
+</html>
